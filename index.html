@@ -608,10 +608,23 @@ h2{font:700 20px/1.2 "Iowan Old Style",Georgia,serif;margin:28px 0 8px}
   async function exportBackup(){
     var dl = null;
     try{ if(typeof claude!=='undefined') dl = await claude.use('downloads'); }catch(e){ dl = null; }
-    if(!dl){ backupMsg('Saving files is not available in this view. Open the page in your phone\u2019s browser and try again.'); return; }
     var payload = {app:'daily-chain', version:1, exportedAt:new Date().toISOString(), data:state};
+    var fname = 'daily-chain-backup-'+todayStr()+'.json';
+    var text = JSON.stringify(payload,null,2);
+    if(!dl){
+      try{
+        var blob = new Blob([text],{type:'application/json'});
+        var href = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = href; a.download = fname;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(href); },2000);
+        backupMsg('Backup downloaded. Look in your Downloads folder.');
+      }catch(e2){ backupMsg('Could not create the backup file.'); }
+      return;
+    }
     try{
-      await dl.save({filename:'daily-chain-backup-'+todayStr()+'.json', data:JSON.stringify(payload,null,2)});
+      await dl.save({filename:fname, data:text});
       backupMsg('Backup saved. Keep the file somewhere safe.');
     }catch(err){
       var c = err && err.code;
