@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Chain</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+  --bg:#f2f4f8; --surface:#ffffff; --ink:#16213a; --muted:#5f6a84; --line:#d8deea; --soft:#e8ecf4;
+  --done:#178a79; --on-done:#ffffff; --pass:#d99a1c; --on-pass:#2b1d00; --danger:#b3372b;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0e1424; --surface:#171f35; --ink:#e9edf7; --muted:#9aa5c0; --line:#2b3654; --soft:#202a45;
+    --done:#2fbfa8; --on-done:#06201b; --pass:#f0b43a; --on-pass:#2b1d00; --danger:#ff7a6b;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e1424; --surface:#171f35; --ink:#e9edf7; --muted:#9aa5c0; --line:#2b3654; --soft:#202a45;
+  --done:#2fbfa8; --on-done:#06201b; --pass:#f0b43a; --on-pass:#2b1d00; --danger:#ff7a6b;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 56px}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--done);outline-offset:2px}
+
+h1{font:700 32px/1.1 "Iowan Old Style",Georgia,"Times New Roman",serif;margin:0 0 2px;letter-spacing:-.01em}
+.date{color:var(--muted);margin:0 0 16px}
+.today{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:18px}
+.today .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.today .sum{font-weight:650}
+.today .pass{color:var(--muted);font-size:14px}
+.bar{height:8px;background:var(--soft);border-radius:99px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--done);border-radius:99px;transition:width .25s ease}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 14px 10px;margin-bottom:12px}
+.top{display:flex;align-items:center;gap:12px}
+.check{flex:none;width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--surface);font-size:26px;line-height:1;color:transparent;display:grid;place-items:center}
+.check[aria-pressed="true"]{background:var(--done);border-color:var(--done);color:var(--on-done)}
+.meta{flex:1;min-width:0}
+.meta h3{margin:0;font-size:17px;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
+.meta p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.streak{flex:none;text-align:center;min-width:54px}
+.streak b{display:block;font:700 28px/1 "Iowan Old Style",Georgia,serif}
+.streak span{font-size:12px;color:var(--muted)}
+
+.chain{position:relative;display:flex;justify-content:space-between;margin:14px 2px 4px}
+.chain::before{content:"";position:absolute;left:18px;right:18px;top:14px;height:2px;background:var(--line)}
+.dot{position:relative;background:none;border:0;padding:0;width:36px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dot .c{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:14px;font-weight:700}
+.dot .l{font-size:11px;color:var(--muted)}
+.dot.now .l{color:var(--ink);font-weight:700}
+.dot:disabled{cursor:default;color:inherit}
+.dot.s-done .c{background:var(--done);border-color:var(--done);color:var(--on-done)}
+.dot.s-pass .c{background:var(--pass);border-color:var(--pass);color:var(--on-pass)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}
+.chip{background:var(--soft);border-radius:99px;padding:2px 9px;color:var(--ink);font-size:13px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.rm{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.rm:disabled{opacity:.45;cursor:not-allowed}
+.rm.sure{border-color:var(--danger);color:var(--danger);font-weight:650}
+
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:16px;padding:20px;text-align:center;color:var(--muted)}
+.week{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--done);border-radius:16px;padding:16px;margin-bottom:18px}
+.week.warm{border-left-color:var(--pass)}
+.week h2{margin:0 0 4px;font-size:22px}
+.week .range{margin:0 0 12px;color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font:700 24px/1.1 "Iowan Old Style",Georgia,serif}
+.stat span{font-size:12px;color:var(--muted)}
+.week .msg{margin:0 0 12px;font:italic 17px/1.5 "Iowan Old Style",Georgia,serif}
+.week .newmsg{margin:0 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+.week .primary{width:100%}
+.week.daily h2{font-size:18px}
+.week.fresh{border-left-color:var(--ink)}
+h2{font:700 20px/1.2 "Iowan Old Style",Georgia,serif;margin:28px 0 8px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 10px}
+.add{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.add label{font-size:13px;color:var(--muted);display:grid;gap:4px}
+.add input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+.primary{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px 14px;font-weight:650}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg .lv{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 4px;font-size:13px;line-height:1.25;text-align:center;color:var(--muted)}
+.seg .lv.cur{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:650}
+.seg small{display:block;opacity:.85;font-size:11px;font-weight:400}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+.backup{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.backup .rm{padding:12px 14px;font-size:16px;background:var(--surface)}
+.confirm{margin-top:12px;background:var(--surface);border:1px solid var(--danger);border-radius:14px;padding:14px}
+.confirm p{margin:0 0 10px}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion: reduce){.bar i,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Daily Chain</h1>
+  <p class="date" id="date"></p>
+  <div id="weekly"></div>
+  <div id="daily"></div>
+
+  <div class="today">
+    <div class="row"><span class="sum" id="summary"></span><span class="pass" id="passes"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+
+  <div id="list"></div>
+
+  <h2>Add a habit</h2>
+  <p class="hint" id="cap"></p>
+  <div class="add">
+    <label>Habit
+      <input id="newName" type="text" maxlength="60" placeholder="e.g. 10 min of LLM course" autocomplete="off">
+    </label>
+    <label>Minimum version for a hard day (optional)
+      <input id="newMin" type="text" maxlength="60" placeholder="e.g. Open the lecture, watch 5 min" autocomplete="off">
+    </label>
+    <button class="primary" id="addBtn" type="button">Add habit</button>
+  </div>
+
+  <h2>Mode</h2>
+  <p class="hint">Set by the calendar. It tightens on its own, and you can’t change it.</p>
+  <div class="seg" id="seg"></div>
+
+  <h2>Backup</h2>
+  <p class="hint">Save your habits, ticks, and streaks as a file on your phone, or restore them from one.</p>
+  <div class="backup">
+    <button type="button" class="primary" id="exportBtn">Export backup</button>
+    <button type="button" class="rm" id="importBtn">Import backup</button>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <div id="importConfirm"></div>
+  <p class="note" id="backupMsg" role="status"></p>
+
+  <p class="note" id="storeNote" hidden>Saving is switched off in this view, so your ticks reset when you close the page.</p>
+  <p class="note">Tap the big circle to tick today. Tap today’s dot in the chain to switch between done, pass, and cleared. Past days are locked.</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  var KEY = 'dailychain.v1';
+  var LEVELS = [
+    {name:'Easy', passes:3},
+    {name:'Steady', passes:2},
+    {name:'Firm', passes:1},
+    {name:'Strict', passes:0}
+  ];
+  var MILESTONES = [3,7,14,30,60,100];
+  var BADGE = {3:'\uD83C\uDF31',7:'\uD83D\uDD25',14:'\u2B50',30:'\uD83C\uDFC5',60:'\uD83D\uDC8E',100:'\uD83D\uDC51'};
+  var MAX = 10, LOCK_DAYS = 30, FREE_DAYS = 2;
+  var storageOK = true;
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function fmt(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function parse(s){ var p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
+  function addDays(d,n){ return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n); }
+  function midnight(){ var t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+  function todayStr(){ return fmt(midnight()); }
+  function weekStart(d){ var wd=(d.getDay()+6)%7; return addDays(d,-wd); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  function seed(){
+    var t = todayStr();
+    function mk(n,m,i){ return {id:'seed'+i,name:n,min:m,created:t,done:{},grace:{}}; }
+    return {level:0,habits:[
+      mk('Journal and plan tomorrow (15 min)','5 minutes is enough',1),
+      mk('Silent dinner, no screens','First 10 minutes silent',2),
+      mk('Read or listen to a book (15 min)','5 minutes is enough',3),
+      mk('Streaming, 20 min max','Tick only if you stopped at 20',4)
+    ]};
+  }
+  function load(){
+    try{
+      var r = localStorage.getItem(KEY);
+      if(r){ var s = JSON.parse(r); if(s && Array.isArray(s.habits)){ if(typeof s.level!=='number') s.level=0; return s; } }
+    }catch(e){ storageOK = false; }
+    return seed();
+  }
+  var state = load();
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch(e){ storageOK = false; el('storeNote').hidden = false; }
+  }
+
+  function el(id){ return document.getElementById(id); }
+  function find(id){ return state.habits.find(function(h){return h.id===id;}); }
+  function ok(h,ds){ return !!(h.done[ds] || h.grace[ds]); }
+  var LEVEL_STARTS = ['0000-00-00','2026-12-15','2027-01-15','2027-02-15'];
+  var LEVEL_LABELS = ['Until 15 Dec','From 15 Dec','From 15 Jan','From 15 Feb'];
+  function levelIndex(){
+    var t = todayStr(), idx = 0, i;
+    for(i=0;i<LEVEL_STARTS.length;i++){ if(t>=LEVEL_STARTS[i]) idx = i; }
+    return idx;
+  }
+  function allowed(){ return LEVELS[levelIndex()].passes; }
+  function passesUsed(){
+    var ws = weekStart(midnight()), n = 0, i;
+    for(i=0;i<7;i++){
+      var ds = fmt(addDays(ws,i));
+      state.habits.forEach(function(h){ if(h.grace[ds]) n++; });
+    }
+    return n;
+  }
+  function left(){ return Math.max(0, allowed()-passesUsed()); }
+
+  function streaks(h){
+    var d = midnight();
+    if(!ok(h,fmt(d))) d = addDays(d,-1);
+    var cur = 0;
+    while(ok(h,fmt(d))){ cur++; d = addDays(d,-1); }
+    var keys = Object.keys(Object.assign({},h.done,h.grace)).sort();
+    var best = 0, run = 0, prev = null;
+    keys.forEach(function(k){
+      if(prev && fmt(addDays(prev,1))===k) run++; else run = 1;
+      if(run>best) best = run;
+      prev = parse(k);
+    });
+    return {cur:cur,best:best};
+  }
+  function ageDays(h){ return Math.round((midnight()-parse(h.created))/86400000); }
+  function canRemove(h){ var a=ageDays(h); return a<=FREE_DAYS || a>=LOCK_DAYS; }
+
+  var toastT=null;
+  function toast(msg){
+    var t = el('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('show'); }, 3000);
+  }
+
+  function afterChange(h,before){
+    save(); render();
+    var after = streaks(h).cur;
+    if(after>before && MILESTONES.indexOf(after)>-1){
+      toast(BADGE[after]+' '+after+'-day streak on \u201C'+h.name+'\u201D. Badge earned!');
+    } else {
+      var t = todayStr();
+      if(state.habits.length && state.habits.every(function(x){return x.done[t];})) toast('All habits done today. Well played.');
+    }
+  }
+  function toggleToday(id){
+    var h = find(id); if(!h) return;
+    var t = todayStr(), before = streaks(h).cur;
+    if(h.done[t]) delete h.done[t];
+    else { delete h.grace[t]; h.done[t] = true; }
+    afterChange(h,before);
+  }
+  function cycleDay(id,ds){
+    var h = find(id); if(!h) return;
+    if(ds!==todayStr()){ toast('Past days are locked. Only today can change.'); return; }
+    var before = streaks(h).cur;
+    if(h.done[ds]){
+      delete h.done[ds];
+      if(left()>0) h.grace[ds] = true;
+      else if(allowed()===0) toast('No passes in '+LEVELS[levelIndex()].name+' mode.');
+      else toast('No passes left this week.');
+    } else if(h.grace[ds]){
+      delete h.grace[ds];
+    } else {
+      h.done[ds] = true;
+    }
+    afterChange(h,before);
+  }
+
+  var pending=null, pendingT=null;
+  function removeHabit(id){
+    var h = find(id); if(!h || !canRemove(h)) return;
+    if(pending!==id){
+      pending = id; clearTimeout(pendingT);
+      pendingT = setTimeout(function(){ pending=null; render(); }, 3000);
+      render(); return;
+    }
+    state.habits = state.habits.filter(function(x){return x.id!==id;});
+    pending = null; save(); render();
+  }
+  function addHabit(){
+    var n = el('newName').value.trim(), m = el('newMin').value.trim();
+    if(!n){ toast('Type a habit name first.'); return; }
+    if(state.habits.length>=MAX){ toast('You already have 10 habits. Retire one first.'); return; }
+    state.habits.push({
+      id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+      name:n.slice(0,60), min:m.slice(0,60), created:todayStr(), done:{}, grace:{}
+    });
+    el('newName').value=''; el('newMin').value='';
+    save(); render();
+    toast('Added. It is locked in for '+LOCK_DAYS+' days after a short setup window.');
+  }
+
+  var PERFECT = [
+    'Every habit, every day. That is not luck, that is who you are becoming.',
+    'A perfect week. Be proud of yourself, truly. Now let’s carry this chain into the next one.',
+    'You showed up seven days in a row for the person you want to be. Keep going.',
+    'Look at that chain: no gaps, no excuses. You did this.',
+    'This is what a promise kept to yourself looks like. Well done.',
+    'A flawless week is built from small ordinary choices, and you made every one of them.',
+    'You didn’t wait for motivation. You just showed up, and it worked.',
+    'Take a breath and enjoy this one. You earned every tick.',
+    'Your future self just got a little stronger, thanks to this week.',
+    'Discipline looks good on you. Let’s make next week just as proud.'
+  ];
+  var WARM = [
+    'A pass or a missed day does not erase your week. What counts is that you are here again this morning.',
+    'Progress is rarely a straight line. Pick the chain back up today; it is still yours.',
+    'Be kind to yourself and keep going. Habits are built by returning, not by being perfect.',
+    'Some weeks are heavy. You still showed up for part of it, and that matters more than you think.',
+    'You don’t have to win every day. You only have to refuse to quit.',
+    'The person who keeps coming back is the one who changes. That person is you.',
+    'A missed day is only a pause. Today is a fresh page, so make it a small, honest start.',
+    'Slow is still moving. Keep the habits small, keep them alive, and let time do the rest.',
+    'You are not behind. You are building something that lasts, and that takes patience.',
+    'Rest if you must, but return. The person you are growing into is waiting, and is proud of you for trying.'
+  ];
+  var NEWHAB = [
+    'You started {name} this week. Beginnings are the hardest part, and you already took that step.',
+    'Welcome, {name}. Every long streak starts with a single tick.',
+    'A new habit, {name}, is a promise to your future self. Keep it small and keep it daily.',
+    'You added {name}. Be gentle with the first days; showing up matters more than doing it perfectly.',
+    '{name} is now part of your chain. Start tiny and let it grow.',
+    'New beginnings feel awkward, and that is okay. Give {name} a few weeks and it will start to feel like you.',
+    'Brave move adding {name}. The excitement fades, the habit stays. Let’s build it together.',
+    'Day one of {name} is already behind you. That is the hardest day, and it is done.',
+    'You are making room for something new with {name}. Protect it, even in tiny minutes.',
+    'Every habit you love today began as a first try, just like {name}. Keep going.'
+  ];
+  var summaryCache = null;
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+
+  function computeSummary(){
+    var prevWs = addDays(weekStart(midnight()),-7);
+    var key = fmt(prevWs);
+    if(state.lastSummaryWeek===key) return null;
+    if(summaryCache && summaryCache.key===key) return summaryCache;
+    var ws = key, we = fmt(addDays(prevWs,6));
+    var possible = 0, done = 0, passes = 0, best = 0, newNames = [];
+    state.habits.forEach(function(h){
+      var i;
+      for(i=0;i<7;i++){
+        var ds = fmt(addDays(prevWs,i));
+        if(ds>=h.created){
+          possible++;
+          if(h.done[ds]) done++;
+          else if(h.grace[ds]) passes++;
+        }
+      }
+      if(h.created>=ws && h.created<=we) newNames.push(h.name);
+      var cur = streaks(h).cur; if(cur>best) best = cur;
+    });
+    if(possible===0) return null;
+    var perfect = (done===possible);
+    var names = newNames.map(function(n){ return '\u201C'+n+'\u201D'; }).join(' and ');
+    var opts = {day:'numeric',month:'short'};
+    summaryCache = {
+      key:key, done:done, possible:possible, passes:passes, best:best, perfect:perfect,
+      range: prevWs.toLocaleDateString(undefined,opts)+' to '+addDays(prevWs,6).toLocaleDateString(undefined,opts),
+      msg: pick(perfect ? PERFECT : WARM),
+      newMsg: newNames.length ? pick(NEWHAB).replace('{name}', function(){ return names; }) : ''
+    };
+    return summaryCache;
+  }
+  var DPERFECT = [
+    'Yesterday you did everything you promised yourself. Let today be the same quiet kind of brave.',
+    'A perfect day behind you. Walk into this one knowing exactly who you are.',
+    'Every habit ticked. That is a promise kept, and promises kept build trust in yourself.',
+    'You showed up fully yesterday. Today, simply do it again.',
+    'Look at what you did yesterday. Small steps, and every one of them counted.',
+    'This is how a new version of you is made: one complete day at a time.',
+    'You gave yesterday everything it asked of you. Today is another chance to be proud.',
+    'A full day of showing up. Hold that feeling and take it with you.',
+    'Nobody clapped, but every tick was a victory. Be proud of yourself.',
+    'Your chain grew stronger yesterday. Add another link today.',
+    'Consistency is quiet. Yesterday, you were exactly that.',
+    'You did the hard thing and the small thing, both. Keep that balance today.',
+    'The habit is becoming you. Yesterday was the proof.',
+    'One perfect day is a seed. Water it again today.',
+    'You kept your word to yourself. That is the strongest kind of discipline.',
+    'Yesterday asked, and you answered with every habit. Today is asking again.',
+    'Momentum feels like this. Don’t stop now; just begin.',
+    'Full marks yesterday. Carry the calm and leave the pressure behind.',
+    'You are proving, tick by tick, that you can rely on yourself.',
+    'A day well lived is made of small things done fully. You did them fully.',
+    'Be proud, then be ready. Today’s chain is waiting for its first tick.',
+    'Yesterday you chose growth over comfort, again and again. Do it once more.',
+    'You don’t need a perfect life to have a perfect day. You just had one.',
+    'The best part of yesterday is that it makes today easier. Start small, start now.',
+    'This streak is not just numbers; it is evidence of who you are.',
+    'Hard days are won in ordinary moments. Yesterday, you won all of yours.',
+    'You earned today’s calm. Spend it on something that matters.',
+    'Every tick yesterday was a vote for the person you want to become. Vote again today.',
+    'Discipline is a gift to your future self. Yesterday you gave generously.',
+    'A complete day. Celebrate it quietly, then keep going.',
+    'You turned intention into action across the board. That is rare, and it is yours.',
+    'The chain only grows if you keep adding to it. Yesterday you added every link.',
+    'Nothing missed, nothing skipped. Let that confidence follow you into today.',
+    'You’re building something that lasts. Yesterday was another solid stone.',
+    'Keep this rhythm. It suits you.',
+    'Yesterday was full of small wins. Stack a few more today.',
+    'Strength is mostly showing up repeatedly. Yesterday you showed up completely.',
+    'You made it look easy, and we both know it wasn’t. Well done.',
+    'Today starts with a head start, because yesterday was done right.',
+    'A perfect day is a good reason to smile. Do that first, then begin.'
+  ];
+  var DWARM = [
+    'Yesterday is done, and today is a clean page. Begin small and begin gently.',
+    'A missed habit is information, not a verdict. Come back to it today.',
+    'You are allowed to have an imperfect day. You are not allowed to quit on yourself, and you haven’t.',
+    'Return is the whole secret. You are here, so you are already returning.',
+    'Some days are heavy. Today you get to carry a little less and go a little further.',
+    'Even a pass is a decision to protect your chain. That is still discipline.',
+    'You don’t need to make up for yesterday. Just show up for today.',
+    'Slow progress is still progress. Be patient with the person you are becoming.',
+    'One rough day does not define a streak. Your next tick does.',
+    'Be as kind to yourself as you would be to a friend who tried their best.',
+    'Today you can choose the smallest version of each habit. That counts, and it keeps you going.',
+    'The comeback matters more than the setback. Start your comeback now.',
+    'You are not starting over; you are continuing, with a little more wisdom.',
+    'Yesterday asked a lot. Today, ask only for one small step.',
+    'Imperfection is part of every long journey. Keep walking.',
+    'What matters is the direction you face. Turn back toward your habits today, gently.',
+    'Missing a day is human. Missing two is a choice. Choose to return.',
+    'Your worth is not measured by your ticks. Your effort and your return are what grow you.',
+    'Take a breath. Pick the easiest habit first and let the rest follow.',
+    'A small tick today is worth more than a perfect plan tomorrow.',
+    'You have survived every hard day so far. You can handle this one too.',
+    'Progress hides in the days you almost gave up and didn’t. Don’t give up today.',
+    'Let go of yesterday’s weight. Today only needs your next small action.',
+    'Even great streaks have wobbles. What makes them great is the restart.',
+    'You are building a habit, not a record. Keep building.',
+    'Be gentle, be steady. That is how lasting change happens.',
+    'Today is a fresh chance, and fresh chances are free. Take it.',
+    'The version of you that you are growing toward is patient. Be patient too.',
+    'Not every day will shine. Show up anyway, and watch the shine add up.',
+    'Start with just one habit. Momentum has a way of following a single step.',
+    'You haven’t failed. You have only paused, and pauses end the moment you choose.',
+    'Real change is made of many comebacks. This is one of them.',
+    'Trust the long road. A single missed day cannot undo your whole journey.',
+    'Today you get another chance to be proud of yourself. That is a beautiful thing.',
+    'You wanted to grow, and growing sometimes looks like stumbling. Keep going.',
+    'Little by little, a day at a time. That has always been the way.',
+    'If the day feels heavy, shrink the habits, not your effort. Smaller is still showing up.',
+    'The fact that you care is already half the work. Do the other half today.',
+    'Breathe. You are exactly where a person who keeps trying should be.',
+    'Come back to your chain with love, not guilt. It is waiting for you.'
+  ];
+  var DFRESH = [
+    'A new day and a fresh chain. Begin with one small tick.',
+    'Every long streak starts with day one. Let today be that day.',
+    'The best time to start was yesterday; the next best time is this morning.',
+    'You don’t need motivation, only a first small step. Take it now.',
+    'Today is a blank page. Write something you will be proud of.',
+    'Begin gently. The habit grows stronger every day you return.',
+    'Your new chapter starts with a single tick. Make it today.',
+    'Start small, stay kind, keep going. That is the whole plan.',
+    'Excitement starts a journey, but showing up finishes it. Show up today.',
+    'You have already done the hardest part: deciding to begin.',
+    'The person you want to become is built in ordinary mornings like this one.',
+    'No pressure today, just a beginning.',
+    'Tiny habits, daily, for a long time. Start with the tiniest one.',
+    'A fresh start is a gift. Open it by ticking your first habit.',
+    'Today’s version of you can be a little better than yesterday’s. That is enough.',
+    'Everything big once looked like a small start. This is yours.',
+    'Your journey doesn’t need a grand plan, only a first step today.',
+    'Welcome to day one. Keep it light, keep it real, keep it going.',
+    'Every habit you build now is a favour to your future self.',
+    'Begin where you are, with what you have. That is always enough.'
+  ];
+  function nextQuote(kind, pool){
+    if(!state.used) state.used = {};
+    var used = state.used[kind] || [];
+    var avail = [], i;
+    for(i=0;i<pool.length;i++){ if(used.indexOf(i)===-1) avail.push(i); }
+    if(!avail.length){ used = []; for(i=0;i<pool.length;i++) avail.push(i); }
+    var idx = avail[Math.floor(Math.random()*avail.length)];
+    used.push(idx); state.used[kind] = used;
+    return pool[idx];
+  }
+  function computeDaily(){
+    var y = fmt(addDays(midnight(),-1)), t = todayStr();
+    var possible = 0, done = 0, passes = 0, best = 0;
+    state.habits.forEach(function(h){
+      if(y>=h.created){
+        possible++;
+        if(h.done[y]) done++;
+        else if(h.grace[y]) passes++;
+      }
+      var cur = streaks(h).cur; if(cur>best) best = cur;
+    });
+    var kind = possible===0 ? 'fresh' : (done===possible ? 'perfect' : 'warm');
+    if(!state.daily || state.daily.date!==t || state.daily.kind!==kind){
+      var pool = kind==='fresh' ? DFRESH : (kind==='perfect' ? DPERFECT : DWARM);
+      state.daily = {date:t, kind:kind, msg:nextQuote(kind,pool)};
+      save();
+    }
+    return {kind:kind, done:done, possible:possible, passes:passes, best:best, msg:state.daily.msg};
+  }
+  function dailyHtml(){
+    if(!state.habits.length) return '';
+    var d = computeDaily();
+    var title = d.kind==='fresh' ? 'A fresh start' : 'Yesterday';
+    var stats = d.kind==='fresh' ? '' :
+      '<div class="stats">'
+      + '<div class="stat"><b>'+d.done+'/'+d.possible+'</b><span>habits done</span></div>'
+      + '<div class="stat"><b>'+d.passes+'</b><span>passes used</span></div>'
+      + '<div class="stat"><b>'+d.best+'</b><span>best streak</span></div>'
+      + '</div>';
+    return '<section class="week daily'+(d.kind==='perfect'?'':(d.kind==='fresh'?' fresh':' warm'))+'" aria-label="Daily summary">'
+      + '<h2>'+title+'</h2>'
+      + stats
+      + '<p class="msg">'+esc(d.msg)+'</p>'
+      + '</section>';
+  }
+  function weeklyHtml(){
+    var s = computeSummary(); if(!s) return '';
+    return '<section class="week'+(s.perfect?'':' warm')+'" aria-label="Weekly summary">'
+      + '<h2>'+(s.perfect?'A perfect week':'Your week in review')+'</h2>'
+      + '<p class="range">'+esc(s.range)+'</p>'
+      + '<div class="stats">'
+      +   '<div class="stat"><b>'+s.done+'/'+s.possible+'</b><span>habits done</span></div>'
+      +   '<div class="stat"><b>'+s.passes+'</b><span>passes used</span></div>'
+      +   '<div class="stat"><b>'+s.best+'</b><span>best streak</span></div>'
+      + '</div>'
+      + '<p class="msg">'+esc(s.msg)+'</p>'
+      + (s.newMsg ? '<p class="newmsg">'+esc(s.newMsg)+'</p>' : '')
+      + '<button type="button" class="primary" data-act="dismiss-week" data-key="'+s.key+'">Start this week</button>'
+      + '</section>';
+  }
+
+  var WD = ['S','M','T','W','T','F','S'];
+  var WDLONG = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+  function cardHtml(h){
+    var t = todayStr(), isDone = !!h.done[t], s = streaks(h), i, dots = '';
+    for(i=6;i>=0;i--){
+      var d = addDays(midnight(),-i), ds = fmt(d);
+      var st = h.done[ds] ? 'done' : (h.grace[ds] ? 'pass' : 'none');
+      var stLabel = st==='done' ? 'done' : (st==='pass' ? 'pass used' : 'not done');
+      dots += '<button type="button" class="dot s-'+st+(i===0?' now':' locked')+'" data-act="dot" data-id="'+h.id+'" data-d="'+ds+'"'+(i===0?'':' disabled')+' aria-label="'+esc(h.name)+', '+WDLONG[d.getDay()]+': '+stLabel+'">'
+            + '<span class="c">'+(st==='done'?'\u2713':(st==='pass'?'\u25D0':''))+'</span><span class="l">'+(i===0?'Today':WD[d.getDay()])+'</span></button>';
+    }
+    var earned = MILESTONES.filter(function(m){return m<=s.best;});
+    var next = MILESTONES.filter(function(m){return m>s.cur;})[0];
+    var badges = earned.map(function(m){return '<span class="chip">'+BADGE[m]+' '+m+'</span>';}).join('');
+    var nextTxt = next ? 'Next badge at '+next+' days' : 'Every badge earned';
+    var age = ageDays(h), removable = canRemove(h), footTxt;
+    if(age<=FREE_DAYS) footTxt = 'Setup window: you can still remove it';
+    else if(age<LOCK_DAYS) footTxt = 'Locked for '+(LOCK_DAYS-age)+' more days';
+    else footTxt = 'Unlocked: can be replaced';
+    var rmLabel = pending===h.id ? 'Tap again to remove' : 'Remove';
+    return '<article class="card">'
+      + '<div class="top">'
+      +   '<button type="button" class="check" data-act="today" data-id="'+h.id+'" aria-pressed="'+isDone+'" aria-label="Mark '+esc(h.name)+' done today">\u2713</button>'
+      +   '<div class="meta"><h3>'+esc(h.name)+'</h3>'+(h.min?'<p>Minimum: '+esc(h.min)+'</p>':'')+'</div>'
+      +   '<div class="streak"><b>'+s.cur+'</b><span>day streak</span></div>'
+      + '</div>'
+      + '<div class="chain">'+dots+'</div>'
+      + '<div class="badges">'+badges+'<span>'+nextTxt+'</span></div>'
+      + '<div class="foot"><span>'+footTxt+'</span>'
+      +   '<button type="button" class="rm'+(pending===h.id?' sure':'')+'" data-act="rm" data-id="'+h.id+'"'+(removable?'':' disabled')+'>'+rmLabel+'</button></div>'
+      + '</article>';
+  }
+
+  function render(){
+    var t = todayStr(), hs = state.habits;
+    el('weekly').innerHTML = weeklyHtml();
+    el('daily').innerHTML = dailyHtml();
+    var doneN = hs.filter(function(h){return h.done[t];}).length;
+    el('date').textContent = new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+    el('summary').textContent = hs.length ? doneN+' of '+hs.length+' done today' : 'No habits yet';
+    el('bar').style.width = hs.length ? (doneN/hs.length*100)+'%' : '0%';
+    el('passes').textContent = LEVELS[levelIndex()].name+' mode: '+left()+' of '+allowed()+' passes left this week';
+    el('list').innerHTML = hs.length ? hs.map(cardHtml).join('')
+      : '<div class="empty">Add your first habit below. Start with the ones you already do.</div>';
+    el('cap').textContent = hs.length+' of '+MAX+' habits. '+(hs.length>=MAX?'Retire one to add another.':'Fewer is fine. Add more only when the current ones feel automatic.');
+    el('addBtn').disabled = hs.length>=MAX;
+    el('seg').innerHTML = LEVELS.map(function(l,i){
+      return '<div class="lv'+(i===levelIndex()?' cur':'')+'">'+l.name+'<small>'+l.passes+' pass'+(l.passes===1?'':'es')+'</small><small>'+LEVEL_LABELS[i]+'</small></div>';
+    }).join('');
+    el('storeNote').hidden = storageOK;
+  }
+
+  el('list').addEventListener('click',function(e){
+    var b = e.target.closest('button[data-act]'); if(!b) return;
+    var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    if(act==='today') toggleToday(id);
+    else if(act==='dot') cycleDay(id,b.getAttribute('data-d'));
+    else if(act==='rm') removeHabit(id);
+  });
+  el('weekly').addEventListener('click',function(e){
+    var b = e.target.closest('button[data-act="dismiss-week"]'); if(!b) return;
+    state.lastSummaryWeek = b.getAttribute('data-key');
+    summaryCache = null; save(); render();
+  });
+  el('addBtn').addEventListener('click',addHabit);
+  ['newName','newMin'].forEach(function(id){
+    el(id).addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); addHabit(); } });
+  });
+
+  function backupMsg(t){ el('backupMsg').textContent = t; }
+  async function exportBackup(){
+    var dl = null;
+    try{ if(typeof claude!=='undefined') dl = await claude.use('downloads'); }catch(e){ dl = null; }
+    if(!dl){ backupMsg('Saving files is not available in this view. Open the page in your phone\u2019s browser and try again.'); return; }
+    var payload = {app:'daily-chain', version:1, exportedAt:new Date().toISOString(), data:state};
+    try{
+      await dl.save({filename:'daily-chain-backup-'+todayStr()+'.json', data:JSON.stringify(payload,null,2)});
+      backupMsg('Backup saved. Keep the file somewhere safe.');
+    }catch(err){
+      var c = err && err.code;
+      if(c==='declined') backupMsg('Backup cancelled.');
+      else if(c==='host_unavailable') backupMsg('This app can\u2019t save files. Open the page in your phone\u2019s browser to export.');
+      else if(c==='rate_limited') backupMsg('Please wait a moment and try again.');
+      else backupMsg('Could not save the backup. Please try again.');
+    }
+  }
+
+  var pendingImport = null;
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function cleanState(raw){
+    if(!raw || !Array.isArray(raw.habits)) return null;
+    var habits = [];
+    raw.habits.slice(0,MAX).forEach(function(h){
+      if(!h || typeof h.name!=='string' || !h.name.trim()) return;
+      var done = {}, grace = {};
+      Object.keys(h.done||{}).forEach(function(k){ if(DATE_RE.test(k) && h.done[k]) done[k] = true; });
+      Object.keys(h.grace||{}).forEach(function(k){ if(DATE_RE.test(k) && h.grace[k]) grace[k] = true; });
+      habits.push({
+        id: (typeof h.id==='string' && h.id) ? h.id : 'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+        name: h.name.trim().slice(0,60),
+        min: typeof h.min==='string' ? h.min.slice(0,60) : '',
+        created: DATE_RE.test(h.created||'') ? h.created : todayStr(),
+        done: done, grace: grace
+      });
+    });
+    var out = {level:0, habits:habits};
+    if(typeof raw.lastSummaryWeek==='string') out.lastSummaryWeek = raw.lastSummaryWeek;
+    if(raw.used && typeof raw.used==='object'){
+      out.used = {};
+      ['perfect','warm','fresh'].forEach(function(k){ if(Array.isArray(raw.used[k])) out.used[k] = raw.used[k].filter(function(n){ return typeof n==='number'; }); });
+    }
+    return out;
+  }
+  function showImportConfirm(){
+    var n = pendingImport.state.habits.length;
+    var dt = pendingImport.when ? new Date(pendingImport.when) : null;
+    var when = (dt && !isNaN(dt)) ? dt.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}) : 'an unknown date';
+    el('importConfirm').innerHTML = '<div class="confirm"><p><b>Replace your current data?</b></p>'
+      + '<p>This backup is from '+esc(when)+' and has '+n+' habit'+(n===1?'':'s')+'. Everything on this page right now will be overwritten.</p>'
+      + '<div class="backup"><button type="button" class="primary" data-act="import-yes">Replace</button>'
+      + '<button type="button" class="rm" data-act="import-no">Cancel</button></div></div>';
+    backupMsg('');
+  }
+  function onImportFile(e){
+    var f = e.target.files && e.target.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      el('importFile').value = '';
+      var obj;
+      try{ obj = JSON.parse(String(r.result)); }catch(err){ backupMsg('That file is not a valid backup.'); return; }
+      var cleaned = (obj && obj.app==='daily-chain') ? cleanState(obj.data) : null;
+      if(!cleaned){ backupMsg('That file is not a Daily Chain backup.'); return; }
+      pendingImport = {state:cleaned, when:obj.exportedAt};
+      showImportConfirm();
+    };
+    r.onerror = function(){ backupMsg('Could not read that file.'); };
+    r.readAsText(f);
+  }
+  el('exportBtn').addEventListener('click',exportBackup);
+  el('importBtn').addEventListener('click',function(){ el('importFile').click(); });
+  el('importFile').addEventListener('change',onImportFile);
+  el('importConfirm').addEventListener('click',function(e){
+    var b = e.target.closest('button[data-act]'); if(!b) return;
+    if(b.getAttribute('data-act')==='import-yes' && pendingImport){
+      state = pendingImport.state; pendingImport = null; summaryCache = null;
+      el('importConfirm').innerHTML = '';
+      save(); render();
+      backupMsg('Backup restored.');
+      window.scrollTo(0,0);
+    } else {
+      pendingImport = null; el('importConfirm').innerHTML = '';
+      backupMsg('Import cancelled. Your data is unchanged.');
+    }
+  });
+
+  var lastDay = todayStr();
+  function checkDay(){ if(todayStr()!==lastDay){ lastDay = todayStr(); render(); } }
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkDay(); });
+  setInterval(checkDay,60000);
+
+  render();
+})();
+</script>
+</body>
+</html>
